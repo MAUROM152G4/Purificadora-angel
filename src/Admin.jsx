@@ -10,8 +10,40 @@ function Admin() {
   const [administrador, setAdministrador] = React.useState(null)
   const [modoRecuperacion, setModoRecuperacion] = React.useState(false)
  const [productos, setProductos] = React.useState([])
+const [atenciones, setAtenciones] = React.useState([])
+const [cargandoAtencion, setCargandoAtencion] = React.useState(false)
+const [mostrarAtencion, setMostrarAtencion] = React.useState(false)
+const [totalAtenciones, setTotalAtenciones] = React.useState(0)
+
+React.useEffect(() => {
+
+  const actualizarAtenciones = async () => {
+
+    const { data, error } = await supabase
+      .from('conversaciones_whatsapp')
+      .select('*')
+      .eq('estado', 'humano')
+      .order('ultima_interaccion', { ascending: false })
+
+    if (!error) {
+      setAtenciones(data || [])
+      setTotalAtenciones((data || []).length)
+    }
+  }
+
+  actualizarAtenciones()
+
+  const intervalo = setInterval(actualizarAtenciones, 30000)
+
+  return () => clearInterval(intervalo)
+
+}, [])
+
+
 const [cargandoProductos, setCargandoProductos] = React.useState(false)
 const [mostrarProductos, setMostrarProductos] = React.useState(false)
+
+
 const [productoEditar, setProductoEditar] = React.useState(null)
 const [guardandoProducto, setGuardandoProducto] = React.useState(false)
 
@@ -80,6 +112,44 @@ async function cargarProductos() {
   setCargandoProductos(false)
 }
 
+const cargarAtencion = async () => {
+  setCargandoAtencion(true)
+
+  const { data, error } = await supabase
+    .from('conversaciones_whatsapp')
+    .select('*')
+    .eq('estado', 'humano')
+    .order('ultima_interaccion', { ascending: false })
+
+  if (error) {
+    setMensaje('Error al cargar atenciones: ' + error.message)
+  } else {
+    setAtenciones(data || [])
+    setTotalAtenciones((data || []).length)
+    setMostrarAtencion(true)
+    setMostrarProductos(false)
+    setMensaje('')
+  }
+
+
+  setCargandoAtencion(false)
+}
+
+const marcarAtendido = async (telefono) => {
+
+const { error } = await supabase
+.from('conversaciones_whatsapp')
+.update({ estado: 'automatico' })
+.eq('telefono', telefono)
+
+if (error) {
+setMensaje('Error al actualizar atención: ' + error.message)
+return
+}
+
+setMensaje('El cliente ya puede recibir atención automática.')
+cargarAtencion()
+}
 
 async function guardarCambios() {
 
@@ -809,6 +879,27 @@ longitud: Number(configuracion.longitud)
   </button>
 
   <button
+  style={estiloMenu}
+  onClick={cargarAtencion}
+>
+  👥 Atención a clientes
+
+  {totalAtenciones > 0 && (
+    <span style={{
+      background: '#dc3545',
+      color: 'white',
+      borderRadius: '20px',
+      padding: '3px 9px',
+      marginLeft: '8px',
+      fontSize: '13px',
+      fontWeight: 'bold'
+    }}>
+      {totalAtenciones}
+    </span>
+  )}
+</button>
+
+  <button
     style={estiloMenu}
     onClick={cargarPromociones}
     disabled={cargandoPromociones}
@@ -1464,11 +1555,6 @@ longitud: Number(configuracion.longitud)
   </div>
 )}
 
-
-
-
-
-
 {mostrarProductos && (
 
   <div style={{
@@ -1486,6 +1572,9 @@ longitud: Number(configuracion.longitud)
     }}>
       Productos registrados
     </h3>
+
+
+
 <button
   onClick={() => {
     setNuevoProducto({
@@ -1594,19 +1683,7 @@ longitud: Number(configuracion.longitud)
   ↩️ Cancelar y regresar
 </button>
 
-
-
-
-
-
-
-
-
-
 </div>
-
-
-
 
     <button
   onClick={() => {
@@ -1638,6 +1715,154 @@ longitud: Number(configuracion.longitud)
   </div>
 
 )}
+
+{mostrarAtencion && (
+
+  <div style={{
+    marginTop: '25px',
+    padding: '18px',
+    background: '#f5faff',
+    borderRadius: '10px',
+    textAlign: 'left'
+  }}>
+
+    <h3 style={{
+      color: '#0877b9',
+      textAlign: 'center'
+    }}>
+      👥 Atención a clientes
+    </h3>
+
+    {atenciones.length === 0 ? (
+
+      <p style={{ textAlign: 'center' }}>
+        No hay solicitudes pendientes de atención.
+      </p>
+
+    ) : (
+
+      atenciones.map((cliente) => (
+
+        <div key={cliente.id} style={{
+          background: 'white',
+          padding: '15px',
+          marginBottom: '12px',
+          borderRadius: '8px',
+          border: '1px solid #cbdce8'
+        }}>
+
+          <h4 style={{ color: '#0877b9' }}>
+            📱 {cliente.telefono}
+          </h4>
+
+          <p>
+            <strong>Estado:</strong> Atención humana
+          </p>
+
+          <p>
+            <strong>Última interacción:</strong>{' '}
+            {cliente.ultima_interaccion
+              ? new Date(cliente.ultima_interaccion).toLocaleString('es-MX')
+              : 'Sin fecha'}
+          </p>
+
+<p>
+  <strong>Tiempo desde la solicitud:</strong>{' '}
+  {cliente.ultima_interaccion
+    ? Math.max(
+        0,
+        Math.floor(
+          (Date.now() - new Date(cliente.ultima_interaccion).getTime()) / 60000
+        )
+      ) + ' minutos'
+    : 'No disponible'}
+</p>
+
+<button
+  onClick={() => window.open(
+    `https://wa.me/${cliente.telefono.replace(/\D/g, '')}`,
+    '_blank'
+  )}
+  style={{
+    ...estiloBoton,
+    background: '#25D366',
+    width: '100%',
+    marginTop: '10px'
+  }}
+>
+  💬 Abrir conversación en WhatsApp
+</button>
+<button
+  onClick={() => marcarAtendido(cliente.telefono)}
+  style={{
+    ...estiloBoton,
+    background: '#28a745',
+    width: '100%',
+    marginTop: '10px'
+  }}
+>
+  ✓ Marcar como atendido
+</button>
+
+
+
+
+<button
+  type="button"
+  onClick={async (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+
+    try {
+      await navigator.clipboard.writeText(cliente.telefono)
+      alert('Teléfono copiado: ' + cliente.telefono)
+    } catch (error) {
+      window.prompt(
+        'Copia el teléfono del cliente:',
+        cliente.telefono
+      )
+    }
+  }}
+  style={{
+    ...estiloBoton,
+    background: '#0877b9',
+    width: '100%',
+    marginTop: '8px'
+  }}
+>
+  📋 Copiar teléfono
+</button>
+
+
+
+
+
+
+
+
+
+        </div>
+
+      ))
+
+    )}
+
+    <button
+      onClick={() => setMostrarAtencion(false)}
+      style={{
+        ...estiloBoton,
+        background: '#d9534f',
+        width: '100%',
+        marginTop: '12px'
+      }}
+    >
+      ↩️ Regresar al panel
+    </button>
+
+  </div>
+
+)}
+
   
 
 {mostrarNuevoProducto && (
