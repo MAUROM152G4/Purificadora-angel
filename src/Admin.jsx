@@ -1758,7 +1758,12 @@ longitud: Number(configuracion.longitud)
           <p>
             <strong>Estado:</strong> Atención humana
           </p>
-
+<p>
+  <strong>Horario de solicitud:</strong>{' '}
+  {cliente.fuera_horario
+    ? '🟠 Fuera del horario de atención'
+    : '🟢 Dentro del horario de atención'}
+</p>
           <p>
             <strong>Última interacción:</strong>{' '}
             {cliente.ultima_interaccion
@@ -1832,13 +1837,6 @@ longitud: Number(configuracion.longitud)
 >
   📋 Copiar teléfono
 </button>
-
-
-
-
-
-
-
 
 
         </div>
